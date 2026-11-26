@@ -69,6 +69,23 @@ export interface MeterReading {
   gap_sec?: number | null;
 }
 
+// Kullanıcının seçtiği zaman aralığı (unix saniye, iki ucu dahil). null = o uç açık.
+export interface TimeRange {
+  from: number | null;
+  to: number | null;
+}
+
+// Değişim grafiğinin bir noktası. Ham okumada tek okumanın delta'sıdır; aralık
+// uzunsa (GET /api/readings/chart) bir zaman dilimindeki deltaların TOPLAMIDIR
+// ve timestamp_unix o dilimin başlangıcıdır. MeterReading bu tipi yapısal olarak
+// karşılar, yani canlı okumalar doğrudan verilebilir.
+export interface ChartPoint {
+  timestamp_unix: number;
+  recorded_at: string;
+  sayac_delta: number | null;
+  devir_delta: number | null;
+}
+
 // Ardışık iki okuma arasındaki, timeout'u aşan zaman boşluğu (kopma).
 export interface Gap {
   toId: number; // boşluktan SONRA gelen (daha yeni) okumanın id'si

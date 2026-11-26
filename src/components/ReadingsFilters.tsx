@@ -1,5 +1,8 @@
 "use client";
 
+import type { TimeRange } from "@/types";
+import DateRangeInput from "./DateRangeInput";
+
 export type DeltaCol = "sayac" | "devir";
 
 interface Props {
@@ -10,6 +13,11 @@ interface Props {
   shownCount: number;
   totalCount: number;
   filterActive: boolean;
+  // Okuma listesinin zaman aralığı (iki uç da null → aralık yok).
+  range: TimeRange;
+  onRangeChange: (r: TimeRange) => void;
+  // Sunucu sınırına takılıp aralığın tamamı gelmediyse true.
+  truncated?: boolean;
   onDeltaColChange: (v: DeltaCol) => void;
   onDeltaThresholdChange: (v: number) => void;
   onTimeoutChange: (v: number) => void;
@@ -30,6 +38,9 @@ export default function ReadingsFilters({
   shownCount,
   totalCount,
   filterActive,
+  range,
+  onRangeChange,
+  truncated = false,
   onDeltaColChange,
   onDeltaThresholdChange,
   onTimeoutChange,
@@ -40,6 +51,21 @@ export default function ReadingsFilters({
 }: Props) {
   return (
     <div className="flex flex-wrap items-end gap-4 rounded-xl border border-zinc-200 bg-white p-4 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
+      {/* Zaman aralığı (kendi satırında) */}
+      <div className="flex basis-full flex-wrap items-end gap-3 border-b border-zinc-100 pb-4 dark:border-zinc-800">
+        <span className="pb-2 text-xs font-semibold text-zinc-600 dark:text-zinc-400">
+          Zaman aralığı
+        </span>
+        <DateRangeInput value={range} onChange={onRangeChange} />
+        {truncated && (
+          // Liste en yeniden eskiye sıralı geldiği için kesilen kısım aralığın ESKİ ucudur.
+          <span className="pb-2 text-xs text-amber-600 dark:text-amber-400">
+            Aralıkta {shownCount.toLocaleString("tr-TR")}&apos;den fazla okuma var; en
+            yeni {shownCount.toLocaleString("tr-TR")} gösteriliyor. Aralığı daraltın.
+          </span>
+        )}
+      </div>
+
       {/* Delta filtresi */}
       <label className="flex flex-col gap-1 text-xs">
         <span className="font-medium text-zinc-500">Delta sütunu</span>

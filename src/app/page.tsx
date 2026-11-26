@@ -6,6 +6,8 @@ import type {
   MeterReading,
   DeviceCommand,
   InstallationPeriod,
+  ChartPoint,
+  TimeRange,
 } from "@/types";
 import {
   formatTimestamp,
@@ -25,8 +27,13 @@ import DeviceConfigPanel from "@/components/DeviceConfigPanel";
 import DeviceHealthPanel from "@/components/DeviceHealthPanel";
 import DeviceAdmin from "@/components/DeviceAdmin";
 import DeviceRegistryPanel from "@/components/DeviceRegistryPanel";
+import DateRangeInput from "@/components/DateRangeInput";
 
 const REFRESH_MS = 5_000;
+// Zaman aralığı seçiliyken okuma listesine çekilen en fazla satır. Sunucudaki
+// FILTER_CAP ile aynı; bu sayıya ulaşılırsa aralık kesilmiş demektir.
+const RANGE_LIMIT = 10_000;
+const NO_RANGE: TimeRange = { from: null, to: null };
 
 // Ana görünüm sekmeleri: okuma/analiz paneli · cihaz sağlığı · kurulum envanteri.
 type View = "dashboard" | "health" | "registry";
@@ -66,9 +73,20 @@ export default function Home() {
   const [deltaThreshold, setDeltaThreshold] = useState(0);
   const [timeoutSec, setTimeoutSec] = useState(0);
   const [onlyGaps, setOnlyGaps] = useState(false);
+  // Okuma listesinin zaman aralığı.
+  const [readingsRange, setReadingsRange] = useState<TimeRange>(NO_RANGE);
+  const rangeActive = readingsRange.from !== null || readingsRange.to !== null;
+  // Değişim grafiğinin KENDİ zaman aralığı (okuma listesinden bağımsız). Boşken
+  // grafik eskisi gibi listedeki okumaları gösterir.
+  const [chartRange, setChartRange] = useState<TimeRange>(NO_RANGE);
+  const chartRangeActive = chartRange.from !== null || chartRange.to !== null;
+  const [chartPoints, setChartPoints] = useState<ChartPoint[]>([]);
+  const [chartBucketSec, setChartBucketSec] = useState(0);
+  const [chartLoading, setChartLoading] = useState(false);
 
   // Filtre aktif mi? Aktifse: sunucu tüm geçmişi tarar + otomatik yenileme durur.
-  const filterActive = deltaThreshold > 0 || (onlyGaps && timeoutSec > 0);
+  const filterActive =
+    deltaThreshold > 0 || (onlyGaps && timeoutSec > 0) || rangeActive;
 
   // Cihaz listesini çek.
   const loadDevices = useCallback(async () => {
@@ -164,6 +182,11 @@ export default function Home() {
           qs.set("timeout_sec", String(timeoutSec));
         }
         if (versionFilter) qs.set("fw_version", versionFilter);
+        if (readingsRange.from !== null) qs.set("from", String(readingsRange.from));
+        if (readingsRange.to !== null) qs.set("to", String(readingsRange.to));
+        // Yalnızca aralık seçiliyse sunucu canlı dala düşer; varsayılan 200 yerine
+        // aralığın tamamını (sınıra kadar) iste.
+        qs.set("limit", String(RANGE_LIMIT));
         const res = await fetch(`/api/readings?${qs.toString()}`);
         const json = await res.json();
         if (!json.success) throw new Error(json.error ?? "Okumalar yüklenemedi");
@@ -174,7 +197,30 @@ export default function Home() {
         setError(e instanceof Error ? e.message : "Bilinmeyen hata");
       }
     },
-    [deltaCol, deltaThreshold, onlyGaps, timeoutSec, versionFilter]
+    [deltaCol, deltaThreshold, onlyGaps, timeoutSec, versionFilter, readingsRange]
+  );
+
+  // Grafik aralığı: sunucu gerekirse zaman dilimlerine toplar (en fazla ~1000 nokta).
+  const loadChart = useCallback(
+    async (deviceId: string, range: TimeRange) => {
+      setChartLoading(true);
+      try {
+        const qs = new URLSearchParams({ device_id: deviceId });
+        if (range.from !== null) qs.set("from", String(range.from));
+        if (range.to !== null) qs.set("to", String(range.to));
+        if (versionFilter) qs.set("fw_version", versionFilter);
+        const res = await fetch(`/api/readings/chart?${qs.toString()}`);
+        const json = await res.json();
+        if (!json.success) throw new Error(json.error ?? "Grafik yüklenemedi");
+        setChartPoints(json.points);
+        setChartBucketSec(json.bucket_sec);
+      } catch (e) {
+        setError(e instanceof Error ? e.message : "Bilinmeyen hata");
+      } finally {
+        setChartLoading(false);
+      }
+    },
+    [versionFilter]
   );
 
   // İlk yükleme: cihazları çek. setState'ler fetch await'inden SONRA çalışır
@@ -201,6 +247,14 @@ export default function Home() {
     }, REFRESH_MS);
     return () => clearInterval(id);
   }, [selected, filterActive, loadLive, loadFiltered, loadDevices]);
+
+  // Grafik aralığı seçiliyse grafiği ayrıca yükle. Sabit bir geçmiş aralığı
+  // gösterdiği için poll edilmez; cihaz/sürüm/aralık değişince yeniden çekilir.
+  useEffect(() => {
+    if (!selected || !chartRangeActive) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    loadChart(selected, chartRange);
+  }, [selected, chartRange, chartRangeActive, loadChart]);
 
   // Komut geçmişi: seçili cihaz değişince yükle + 5 sn'de bir tazele
   // (filtre modunda da çalışır; applied/failed durumu otomatik güncellenir).
@@ -275,8 +329,9 @@ export default function Home() {
     () => computeGaps(readings, timeoutSec),
     [readings, timeoutSec]
   );
-  const gapToIds = useMemo(
-    () => new Set(gaps.map((g) => g.toId)),
+  // Düzelme okumasının id'si → boşluk (tabloda kopma/düzelme saatini yazmak için).
+  const gapsById = useMemo(
+    () => new Map(gaps.map((g) => [g.toId, g])),
     [gaps]
   );
 
@@ -294,13 +349,14 @@ export default function Home() {
   // Okuma listesi/zaman çizelgesi sayfalamasını 1'e döndüren bağlam anahtarı.
   // Cihaz/sürüm/filtre değişince değişir; auto-refresh'te sabit kalır (aksi halde
   // kullanıcı önceki sayfalara bakarken 5 sn'de bir 1. sayfaya dönerdi).
-  const listResetKey = `${selected ?? ""}|${versionFilter ?? ""}|${deltaCol}|${deltaThreshold}|${timeoutSec}|${onlyGaps}`;
+  const listResetKey = `${selected ?? ""}|${versionFilter ?? ""}|${deltaCol}|${deltaThreshold}|${timeoutSec}|${onlyGaps}|${readingsRange.from}|${readingsRange.to}`;
 
   // Filtreleri temizle → filterActive false olur → effect canlı poll'ü sürdürür.
   function clearFilters() {
     setDeltaThreshold(0);
     setTimeoutSec(0);
     setOnlyGaps(false);
+    setReadingsRange(NO_RANGE);
   }
 
   // CSV olarak indir. Canlı modda ekrandaki `readings` son 200 ile sınırlı,
@@ -524,7 +580,16 @@ export default function Home() {
 
       {/* Grafik */}
       <section className="mb-6">
-        <DeltaChart readings={readings} periods={periods} />
+        <DeltaChart
+          points={chartRangeActive ? chartPoints : readings}
+          bucketSec={chartRangeActive ? chartBucketSec : 0}
+          periods={periods}
+          loading={chartRangeActive && chartLoading}
+          emptyText={
+            chartRangeActive ? "Bu aralıkta okuma yok" : "Grafik için veri yok"
+          }
+          toolbar={<DateRangeInput value={chartRange} onChange={setChartRange} />}
+        />
       </section>
 
       {/* Okumalar: filtreler + tablo (sol) · zaman çizelgesi + kopma raporu (sağ) */}
@@ -538,6 +603,9 @@ export default function Home() {
             shownCount={readings.length}
             totalCount={totalCount}
             filterActive={filterActive}
+            range={readingsRange}
+            onRangeChange={setReadingsRange}
+            truncated={filterActive && readings.length >= RANGE_LIMIT}
             onDeltaColChange={setDeltaCol}
             onDeltaThresholdChange={setDeltaThreshold}
             onTimeoutChange={setTimeoutSec}
@@ -548,7 +616,7 @@ export default function Home() {
           />
           <ReadingsTable
             readings={readings}
-            gapToIds={gapToIds}
+            gapsById={gapsById}
             resetKey={listResetKey}
           />
         </div>

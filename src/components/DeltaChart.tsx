@@ -11,18 +11,38 @@ import {
   ReferenceLine,
   ResponsiveContainer,
 } from "recharts";
-import type { MeterReading, InstallationPeriod } from "@/types";
-import { formatTimestamp } from "@/lib/utils";
+import type { ReactNode } from "react";
+import type { ChartPoint, InstallationPeriod } from "@/types";
+import { formatTimestamp, formatDuration } from "@/lib/utils";
 
 interface Props {
-  readings: MeterReading[];
+  // Canlı okumalar (MeterReading yapısal olarak uyar) ya da aralık uç noktasından
+  // gelen, gerekirse dilimlenmiş noktalar.
+  points: ChartPoint[];
+  // > 0 ise her nokta bu kadar saniyelik dilimdeki deltaların TOPLAMIDIR.
+  bucketSec?: number;
   // Kurulum dönemleri (varsa). Her dönem başlangıcına dikey işaret çizilir.
   periods?: InstallationPeriod[];
+  // Başlığın yanında gösterilecek kontroller (zaman aralığı seçici).
+  toolbar?: ReactNode;
+  // Veri yokken gösterilecek metin (aralık seçiliyken farklı bir mesaj gerekir).
+  emptyText?: string;
+  loading?: boolean;
 }
 
-export default function DeltaChart({ readings, periods = [] }: Props) {
-  // Okumalar timestamp DESC geliyor; grafik için kronolojik (ASC) sıraya çevir.
-  const sorted = [...readings].sort((a, b) => a.timestamp_unix - b.timestamp_unix);
+// Bu sayının üstünde nokta işaretleri çizilmez; yüzlerce daire hem okunmaz hem yavaştır.
+const DOT_LIMIT = 300;
+
+export default function DeltaChart({
+  points,
+  bucketSec = 0,
+  periods = [],
+  toolbar,
+  emptyText = "Grafik için veri yok",
+  loading = false,
+}: Props) {
+  // Canlı okumalar timestamp DESC geliyor; grafik için kronolojik (ASC) sıraya çevir.
+  const sorted = [...points].sort((a, b) => a.timestamp_unix - b.timestamp_unix);
 
   const data = sorted.map((r) => ({
     zaman: formatTimestamp(r.timestamp_unix),
@@ -49,29 +69,41 @@ export default function DeltaChart({ readings, periods = [] }: Props) {
     })
     .filter((m): m is { x: string; serial: string } => m !== null);
 
-  if (data.length === 0) {
-    return (
-      <div className="flex h-72 items-center justify-center rounded-xl border border-zinc-200 bg-white text-sm text-zinc-400 dark:border-zinc-800 dark:bg-zinc-900">
-        Grafik için veri yok
-      </div>
-    );
-  }
+  const bucketed = bucketSec > 0;
+  const dot = data.length > DOT_LIMIT ? false : { r: 2 };
+  const seriesName = (key: unknown) =>
+    `${key === "sayac_delta" ? "Sayaç Δ" : "Devir Δ"}${bucketed ? " (toplam)" : ""}`;
 
   return (
     <div className="rounded-xl border border-zinc-200 bg-white p-4 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-sm font-semibold text-zinc-700 dark:text-zinc-300">
-          Değişim Grafiği (delta)
-        </h2>
-        {markers.length > 0 && (
-          // Sayaç değişiminden sonra delta SÜREKLİ görünür ama fiziksel anlamı
-          // değişmiştir (yeni sayacın darbe sabiti farklı olabilir). İşaretler
-          // bu süreksizliği görünür kılıyor.
-          <span className="text-xs text-amber-600 dark:text-amber-400">
-            ⟂ kurulum değişimi · öncesi ve sonrası fiziksel olarak karşılaştırılamaz
-          </span>
-        )}
+      <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+        <div className="flex flex-col gap-1">
+          <h2 className="text-sm font-semibold text-zinc-700 dark:text-zinc-300">
+            Değişim Grafiği (delta)
+          </h2>
+          {bucketed && (
+            // Dilimlenmiş grafikte tek bir sıçrama, dilimdeki çok sayıda okumanın
+            // toplamıdır; tek okumanın değeri sanılmasın diye açıkça yazılıyor.
+            <span className="text-xs text-zinc-500">
+              Her nokta {formatDuration(bucketSec)} içindeki toplam değişim
+            </span>
+          )}
+          {markers.length > 0 && (
+            // Sayaç değişiminden sonra delta SÜREKLİ görünür ama fiziksel anlamı
+            // değişmiştir (yeni sayacın darbe sabiti farklı olabilir). İşaretler
+            // bu süreksizliği görünür kılıyor.
+            <span className="text-xs text-amber-600 dark:text-amber-400">
+              ⟂ kurulum değişimi · öncesi ve sonrası fiziksel olarak karşılaştırılamaz
+            </span>
+          )}
+        </div>
+        {toolbar}
       </div>
+      {data.length === 0 ? (
+        <div className="flex h-72 items-center justify-center text-sm text-zinc-400">
+          {loading ? "Yükleniyor…" : emptyText}
+        </div>
+      ) : (
       <ResponsiveContainer width="100%" height={288}>
         <LineChart data={data} margin={{ top: 8, right: 16, bottom: 8, left: 0 }}>
           <CartesianGrid strokeDasharray="3 3" stroke="#e4e4e7" />
@@ -84,15 +116,10 @@ export default function DeltaChart({ readings, periods = [] }: Props) {
           <YAxis tick={{ fontSize: 11 }} stroke="#a1a1aa" allowDecimals={false} />
           <Tooltip
             contentStyle={{ fontSize: 12, borderRadius: 8 }}
-            formatter={(value, name) => [
-              value,
-              name === "sayac_delta" ? "Sayaç Δ" : "Devir Δ",
-            ]}
+            formatter={(value, name) => [value, seriesName(name)]}
           />
           <Legend
-            formatter={(value) =>
-              value === "sayac_delta" ? "Sayaç Δ" : "Devir Δ"
-            }
+            formatter={(value) => seriesName(value)}
             wrapperStyle={{ fontSize: 12 }}
           />
           {markers.map((m, i) => (
@@ -114,7 +141,7 @@ export default function DeltaChart({ readings, periods = [] }: Props) {
             dataKey="sayac_delta"
             stroke="#10b981"
             strokeWidth={2}
-            dot={{ r: 2 }}
+            dot={dot}
             connectNulls
           />
           <Line
@@ -122,11 +149,12 @@ export default function DeltaChart({ readings, periods = [] }: Props) {
             dataKey="devir_delta"
             stroke="#6366f1"
             strokeWidth={2}
-            dot={{ r: 2 }}
+            dot={dot}
             connectNulls
           />
         </LineChart>
       </ResponsiveContainer>
+      )}
     </div>
   );
 }

@@ -12,6 +12,22 @@ export function formatTimestamp(unix: number): string {
   });
 }
 
+// <input type="datetime-local"> değeri ("2026-11-26T14:30") → unix saniye.
+// Değer TÜRKİYE SAATİ olarak yorumlanır, tarayıcının saat dilimi olarak değil:
+// ekrandaki tüm saatler Europe/Istanbul'da gösteriliyor, giriş de aynı dilimde
+// olmalı. Türkiye 2016'dan beri sabit UTC+3 (yaz saati yok), ofset sabit yazılabilir.
+export function istanbulInputToUnix(value: string): number | null {
+  if (!value) return null;
+  const withSeconds = value.length === 16 ? `${value}:00` : value;
+  const ms = Date.parse(`${withSeconds}+03:00`);
+  return Number.isFinite(ms) ? Math.floor(ms / 1000) : null;
+}
+
+// unix saniye → datetime-local değeri ("2026-11-26T14:30"), Türkiye saatiyle.
+export function unixToIstanbulInput(unix: number): string {
+  return new Date((unix + 3 * 3600) * 1000).toISOString().slice(0, 16);
+}
+
 // Delta değerine göre Tailwind renk sınıfı: pozitif yeşil, negatif kırmızı, 0/null nötr.
 export function deltaColorClass(delta: number | null | undefined): string {
   if (delta == null || delta === 0) return "text-zinc-400";

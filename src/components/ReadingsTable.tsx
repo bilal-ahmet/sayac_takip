@@ -1,21 +1,27 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import type { MeterReading } from "@/types";
-import { formatTimestamp, deltaColorClass, formatDelta } from "@/lib/utils";
+import { Fragment, useEffect, useMemo, useState } from "react";
+import type { Gap, MeterReading } from "@/types";
+import {
+  formatTimestamp,
+  formatDuration,
+  deltaColorClass,
+  formatDelta,
+} from "@/lib/utils";
 import Pagination from "./Pagination";
 
 const PAGE_SIZE = 20;
 
 interface Props {
   readings: MeterReading[];
-  gapToIds?: Set<number>;
+  // Boşluktan SONRA gelen (düzelme) okumanın id'si → boşluk bilgisi.
+  gapsById?: Map<number, Gap>;
   // Sayfayı 1'e döndüren bağlam anahtarı (cihaz/sürüm/filtre). Auto-refresh'te
   // değişmediğinden, kullanıcı önceki sayfalara bakarken 5 sn'de bir 1'e dönmez.
   resetKey?: string;
 }
 
-export default function ReadingsTable({ readings, gapToIds, resetKey }: Props) {
+export default function ReadingsTable({ readings, gapsById, resetKey }: Props) {
   const [page, setPage] = useState(1);
 
   // Yalnızca bağlam (cihaz/sürüm/filtre) değişince ilk sayfaya dön; auto-refresh'te değil.
@@ -28,6 +34,21 @@ export default function ReadingsTable({ readings, gapToIds, resetKey }: Props) {
   // Veri küçülürse (ör. sıfırlama) mevcut sayfa aralık dışı kalmasın.
   const safePage = Math.min(page, totalPages);
   const slice = readings.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
+
+  // Kopmadan ÖNCEKİ son okumalar (verinin kesildiği satır). Liste DESC sıralı,
+  // yani düzelme satırının hemen altındaki satır. Yalnızca zamanı boşluğun
+  // başıyla birebir tutuyorsa işaretlenir: "Sadece kopmalar" filtresinde liste
+  // yalnızca düzelme satırlarından oluşur, alttaki satır gerçek öncül değildir.
+  const cutIds = useMemo(() => {
+    const ids = new Set<number>();
+    if (!gapsById) return ids;
+    readings.forEach((r, i) => {
+      const gap = gapsById.get(r.id);
+      const prev = readings[i + 1];
+      if (gap && prev && prev.timestamp_unix === gap.fromTs) ids.add(prev.id);
+    });
+    return ids;
+  }, [readings, gapsById]);
 
   return (
     <div className="overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
@@ -62,16 +83,23 @@ export default function ReadingsTable({ readings, gapToIds, resetKey }: Props) {
               </tr>
             )}
             {slice.map((r) => {
-              const isGap = gapToIds?.has(r.id) ?? false;
+              const gap = gapsById?.get(r.id);
+              const isGap = gap != null;
+              const isCut = cutIds.has(r.id);
               return (
+              <Fragment key={r.id}>
               <tr
-                key={r.id}
                 className="text-zinc-800 dark:text-zinc-200 hover:bg-zinc-50 dark:hover:bg-zinc-800/50"
               >
                 <td className="whitespace-nowrap px-4 py-2">
                   {isGap && (
+                    <span className="mr-1.5 rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
+                      ▲ veri geldi
+                    </span>
+                  )}
+                  {isCut && (
                     <span className="mr-1.5 rounded bg-red-100 px-1.5 py-0.5 text-[10px] font-semibold text-red-700 dark:bg-red-950 dark:text-red-300">
-                      ⚠ kopma
+                      ▼ veri kesildi
                     </span>
                   )}
                   {r.time_synced === false && (
@@ -82,7 +110,7 @@ export default function ReadingsTable({ readings, gapToIds, resetKey }: Props) {
                       ⚠ saat yok
                     </span>
                   )}
-                  <span className={isGap ? "font-medium text-red-600 dark:text-red-400" : ""}>
+                  <span className={isGap || isCut ? "font-medium" : ""}>
                     {formatTimestamp(r.timestamp_unix)}
                   </span>
                 </td>
@@ -102,6 +130,32 @@ export default function ReadingsTable({ readings, gapToIds, resetKey }: Props) {
                   {r.baslangic}
                 </td>
               </tr>
+              {gap && (
+                // Kopma satırı: liste en yeniden en eskiye (DESC) sıralı olduğu için düzelme
+                // satırının ALTINA, yani tam boşluğun olduğu yere konur.
+                <tr className="bg-red-50 dark:bg-red-950/40">
+                  <td colSpan={6} className="px-4 py-2">
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
+                      <span className="font-semibold text-red-700 dark:text-red-300">
+                        ⚠ Kopma · {formatDuration(gap.gapSeconds)}
+                      </span>
+                      <span className="text-zinc-600 dark:text-zinc-400">
+                        Veri kesildi:{" "}
+                        <span className="font-medium tabular-nums text-zinc-900 dark:text-zinc-100">
+                          {formatTimestamp(gap.fromTs)}
+                        </span>
+                      </span>
+                      <span className="text-zinc-600 dark:text-zinc-400">
+                        Veri geldi:{" "}
+                        <span className="font-medium tabular-nums text-zinc-900 dark:text-zinc-100">
+                          {formatTimestamp(gap.toTs)}
+                        </span>
+                      </span>
+                    </div>
+                  </td>
+                </tr>
+              )}
+              </Fragment>
               );
             })}
           </tbody>

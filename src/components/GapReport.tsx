@@ -38,9 +38,13 @@ export default function GapReport({ gaps, timeoutSec }: Props) {
                 <p className="text-sm font-medium text-red-700 dark:text-red-300">
                   ⚠ {formatDuration(g.gapSeconds)} boşluk
                 </p>
-                <p className="text-xs text-zinc-500">
-                  {formatTimestamp(g.fromTs)} → {formatTimestamp(g.toTs)}
-                </p>
+                {/* Kopma = boşluktan önceki son okuma; düzelme = veri yeniden gelen ilk okuma. */}
+                <dl className="mt-1 grid grid-cols-[auto_1fr] gap-x-2 text-xs text-zinc-500">
+                  <dt className="font-medium text-red-600 dark:text-red-400">Kopma:</dt>
+                  <dd className="tabular-nums">{formatTimestamp(g.fromTs)}</dd>
+                  <dt className="font-medium text-emerald-600 dark:text-emerald-400">Düzelme:</dt>
+                  <dd className="tabular-nums">{formatTimestamp(g.toTs)}</dd>
+                </dl>
               </li>
             ))}
           </ol>
