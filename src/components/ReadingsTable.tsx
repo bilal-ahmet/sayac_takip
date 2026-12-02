@@ -3,14 +3,18 @@
 import { Fragment, useEffect, useMemo, useState } from "react";
 import type { Gap, MeterReading } from "@/types";
 import {
-  formatTimestamp,
-  formatDuration,
   deltaColorClass,
+  fmtNum,
+  formatClock,
+  formatDate,
   formatDelta,
+  formatDuration,
 } from "@/lib/utils";
 import Pagination from "./Pagination";
+import { IconWarning } from "./ui/icons";
 
 const PAGE_SIZE = 20;
+const GRID = "grid grid-cols-[1.7fr_1fr_0.8fr_1fr_0.8fr_1.2fr] gap-2 px-5";
 
 interface Props {
   readings: MeterReading[];
@@ -19,12 +23,13 @@ interface Props {
   // Sayfayı 1'e döndüren bağlam anahtarı (cihaz/sürüm/filtre). Auto-refresh'te
   // değişmediğinden, kullanıcı önceki sayfalara bakarken 5 sn'de bir 1'e dönmez.
   resetKey?: string;
+  loading?: boolean;
+  emptyText?: string;
 }
 
-export default function ReadingsTable({ readings, gapsById, resetKey }: Props) {
+export default function ReadingsTable({ readings, gapsById, resetKey, loading, emptyText }: Props) {
   const [page, setPage] = useState(1);
 
-  // Yalnızca bağlam (cihaz/sürüm/filtre) değişince ilk sayfaya dön; auto-refresh'te değil.
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setPage(1);
@@ -51,115 +56,88 @@ export default function ReadingsTable({ readings, gapsById, resetKey }: Props) {
   }, [readings, gapsById]);
 
   return (
-    <div className="overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
-      <div className="flex items-center justify-between border-b border-zinc-200 px-4 py-3 dark:border-zinc-800">
-        <h2 className="text-sm font-semibold text-zinc-700 dark:text-zinc-300">
-          Okumalar
-        </h2>
-        {readings.length > 0 && (
-          <span className="text-xs text-zinc-400">
-            {readings.length} kayıt
-          </span>
-        )}
-      </div>
-      <div className="overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead className="bg-zinc-50 text-left text-xs uppercase tracking-wide text-zinc-500 dark:bg-zinc-950">
-            <tr>
-              <th className="px-4 py-2 font-medium">Zaman</th>
-              <th className="px-4 py-2 text-right font-medium">Sayaç</th>
-              <th className="px-4 py-2 text-right font-medium">Δ Sayaç</th>
-              <th className="px-4 py-2 text-right font-medium">Devir</th>
-              <th className="px-4 py-2 text-right font-medium">Δ Devir</th>
-              <th className="px-4 py-2 text-right font-medium">Başlangıç</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
-            {readings.length === 0 && (
-              <tr>
-                <td colSpan={6} className="px-4 py-8 text-center text-zinc-400">
-                  Bu cihaz için okuma yok
-                </td>
-              </tr>
-            )}
-            {slice.map((r) => {
-              const gap = gapsById?.get(r.id);
-              const isGap = gap != null;
-              const isCut = cutIds.has(r.id);
-              return (
+    <>
+      <div className="mt-3 overflow-x-auto">
+        <div className="min-w-[640px]" role="table" aria-label="Okumalar">
+          <div
+            role="row"
+            className={`${GRID} border-b border-border py-2.5 text-xs font-semibold uppercase tracking-[.04em] text-muted`}
+          >
+            <span role="columnheader">Zaman</span>
+            <span role="columnheader" className="text-right">Sayaç</span>
+            <span role="columnheader" className="text-right">Δ Sayaç</span>
+            <span role="columnheader" className="text-right">Devir</span>
+            <span role="columnheader" className="text-right">Δ Devir</span>
+            <span role="columnheader" className="text-right">Toplam endeks</span>
+          </div>
+
+          {readings.length === 0 && (
+            <div className="px-5 py-8 text-center text-sm text-muted">
+              {loading ? "Yükleniyor…" : (emptyText ?? "Bu cihaz için okuma yok")}
+            </div>
+          )}
+
+          {slice.map((r) => {
+            const gap = gapsById?.get(r.id);
+            const isCut = cutIds.has(r.id);
+            return (
               <Fragment key={r.id}>
-              <tr
-                className="text-zinc-800 dark:text-zinc-200 hover:bg-zinc-50 dark:hover:bg-zinc-800/50"
-              >
-                <td className="whitespace-nowrap px-4 py-2">
-                  {isGap && (
-                    <span className="mr-1.5 rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
-                      ▲ veri geldi
+                <div
+                  role="row"
+                  className={`${GRID} border-b border-border py-[11px] text-sm tabular-nums transition hover:bg-sunken`}
+                >
+                  <span role="cell" className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
+                    <span className="text-muted">{formatDate(r.timestamp_unix)}</span>
+                    <span className={gap || isCut ? "font-semibold" : undefined}>
+                      {formatClock(r.timestamp_unix)}
                     </span>
-                  )}
-                  {isCut && (
-                    <span className="mr-1.5 rounded bg-red-100 px-1.5 py-0.5 text-[10px] font-semibold text-red-700 dark:bg-red-950 dark:text-red-300">
-                      ▼ veri kesildi
-                    </span>
-                  )}
-                  {r.time_synced === false && (
-                    <span
-                      title="Cihaz saati senkron değildi; sunucu saati kullanıldı"
-                      className="mr-1.5 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700 dark:bg-amber-950 dark:text-amber-300"
-                    >
-                      ⚠ saat yok
-                    </span>
-                  )}
-                  <span className={isGap || isCut ? "font-medium" : ""}>
-                    {formatTimestamp(r.timestamp_unix)}
+                    {gap && <Badge tone="green">▲ veri geldi</Badge>}
+                    {isCut && <Badge tone="orange">▼ veri kesildi</Badge>}
+                    {r.time_synced === false && (
+                      <span title="Cihaz saati senkron değildi; sunucu saati kullanıldı">
+                        <Badge tone="orange">⚠ saat yok</Badge>
+                      </span>
+                    )}
                   </span>
-                </td>
-                <td className="px-4 py-2 text-right tabular-nums">{r.sayac}</td>
-                <td
-                  className={`px-4 py-2 text-right tabular-nums font-medium ${deltaColorClass(r.sayac_delta)}`}
-                >
-                  {formatDelta(r.sayac_delta)}
-                </td>
-                <td className="px-4 py-2 text-right tabular-nums">{r.devir}</td>
-                <td
-                  className={`px-4 py-2 text-right tabular-nums font-medium ${deltaColorClass(r.devir_delta)}`}
-                >
-                  {formatDelta(r.devir_delta)}
-                </td>
-                <td className="px-4 py-2 text-right tabular-nums text-zinc-500">
-                  {r.baslangic}
-                </td>
-              </tr>
-              {gap && (
-                // Kopma satırı: liste en yeniden en eskiye (DESC) sıralı olduğu için düzelme
-                // satırının ALTINA, yani tam boşluğun olduğu yere konur.
-                <tr className="bg-red-50 dark:bg-red-950/40">
-                  <td colSpan={6} className="px-4 py-2">
-                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
-                      <span className="font-semibold text-red-700 dark:text-red-300">
-                        ⚠ Kopma · {formatDuration(gap.gapSeconds)}
-                      </span>
-                      <span className="text-zinc-600 dark:text-zinc-400">
-                        Veri kesildi:{" "}
-                        <span className="font-medium tabular-nums text-zinc-900 dark:text-zinc-100">
-                          {formatTimestamp(gap.fromTs)}
-                        </span>
-                      </span>
-                      <span className="text-zinc-600 dark:text-zinc-400">
-                        Veri geldi:{" "}
-                        <span className="font-medium tabular-nums text-zinc-900 dark:text-zinc-100">
-                          {formatTimestamp(gap.toTs)}
-                        </span>
-                      </span>
-                    </div>
-                  </td>
-                </tr>
-              )}
+                  <span role="cell" className="text-right font-semibold">{fmtNum(r.sayac)}</span>
+                  <span role="cell" className={`text-right ${deltaColorClass(r.sayac_delta)}`}>
+                    {formatDelta(r.sayac_delta)}
+                  </span>
+                  <span role="cell" className="text-right">{fmtNum(r.devir)}</span>
+                  <span role="cell" className={`text-right ${deltaColorClass(r.devir_delta)}`}>
+                    {formatDelta(r.devir_delta)}
+                  </span>
+                  <span role="cell" className="text-right text-muted">{fmtNum(r.toplam)}</span>
+                </div>
+                {gap && (
+                  // Kopma satırı: liste en yeniden en eskiye (DESC) sıralı olduğu için
+                  // düzelme satırının ALTINA, yani tam boşluğun olduğu yere konur.
+                  <div
+                    role="row"
+                    className="flex flex-wrap items-center gap-x-5 gap-y-2.5 border-b border-border bg-orange-soft px-5 py-3.5 text-sm"
+                  >
+                    <span className="flex items-center gap-2 font-semibold text-orange">
+                      <IconWarning />
+                      Kopma · {formatDuration(gap.gapSeconds)}
+                    </span>
+                    <span>
+                      Veri kesildi:{" "}
+                      <strong className="tabular-nums">
+                        {formatDate(gap.fromTs)} {formatClock(gap.fromTs)}
+                      </strong>
+                    </span>
+                    <span>
+                      Veri geldi:{" "}
+                      <strong className="tabular-nums">
+                        {formatDate(gap.toTs)} {formatClock(gap.toTs)}
+                      </strong>
+                    </span>
+                  </div>
+                )}
               </Fragment>
-              );
-            })}
-          </tbody>
-        </table>
+            );
+          })}
+        </div>
       </div>
       <Pagination
         page={safePage}
@@ -167,6 +145,18 @@ export default function ReadingsTable({ readings, gapsById, resetKey }: Props) {
         onPrev={() => setPage(safePage - 1)}
         onNext={() => setPage(safePage + 1)}
       />
-    </div>
+    </>
+  );
+}
+
+function Badge({ tone, children }: { tone: "green" | "orange"; children: React.ReactNode }) {
+  return (
+    <span
+      className={`rounded px-1.5 py-0.5 text-[11px] font-semibold ${
+        tone === "green" ? "bg-green-soft text-green" : "bg-orange-soft text-orange"
+      }`}
+    >
+      {children}
+    </span>
   );
 }

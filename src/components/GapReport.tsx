@@ -1,55 +1,98 @@
 "use client";
 
-import type { Gap } from "@/types";
-import { formatTimestamp, formatDuration } from "@/lib/utils";
+import type { Gap, MeterReading } from "@/types";
+import { formatClock, formatDate, formatDuration } from "@/lib/utils";
+import { Card } from "./ui";
+import { IconWarning } from "./ui/icons";
 
 interface Props {
   gaps: Gap[];
   timeoutSec: number;
+  // Listelenen okumalar (en yeni önce) — kapsanan süreyi ve sürekliliği hesaplamak için.
+  readings: MeterReading[];
 }
 
-export default function GapReport({ gaps, timeoutSec }: Props) {
+export default function GapReport({ gaps, timeoutSec, readings }: Props) {
+  const total = gaps.reduce((a, g) => a + g.gapSeconds, 0);
+  const newest = readings[0]?.timestamp_unix;
+  const oldest = readings[readings.length - 1]?.timestamp_unix;
+  const span = newest != null && oldest != null ? newest - oldest : 0;
+  // Süreklilik: listelenen aralıkta verinin geldiği zamanın oranı.
+  const continuity = span > 0 ? Math.max(0, Math.round((1 - total / span) * 100)) : null;
+
   return (
-    <div className="rounded-xl border border-zinc-200 bg-white shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
-      <div className="flex items-center justify-between border-b border-zinc-200 px-4 py-3 dark:border-zinc-800">
-        <h2 className="text-sm font-semibold text-zinc-700 dark:text-zinc-300">
-          Kopma Raporu
-        </h2>
-        {timeoutSec > 0 && (
-          <span className="text-xs text-zinc-400">{gaps.length} kopma</span>
-        )}
-      </div>
-      <div className="max-h-96 overflow-y-auto p-4">
+    <Card
+      titleId="kopma"
+      title="Kopma Raporu"
+      subtitle={
+        timeoutSec > 0
+          ? `Listelenen okumalar${span > 0 ? ` (${formatDuration(span)})` : ""} · ${timeoutSec} sn'den uzun veri gelmeyen aralıklar`
+          : "Kopma süresi kapalı"
+      }
+      icon={<IconWarning />}
+      tone="orange"
+      className="flex-[1_1_360px]"
+    >
+      <div className="flex flex-col gap-3.5 p-5">
         {timeoutSec <= 0 ? (
-          <p className="text-sm text-zinc-400">
-            Kopma kontrolü için yukarıdan timeout (sn) girin.
-          </p>
-        ) : gaps.length === 0 ? (
-          <p className="text-sm text-zinc-400">
-            Timeout&apos;u ({timeoutSec} sn) aşan kopma yok.
+          <p className="m-0 text-sm text-muted">
+            Kopmaları görmek için “Okumalar” filtresinde kopma sayılacak süreyi girin.
           </p>
         ) : (
-          <ol className="flex flex-col gap-3">
-            {gaps.map((g) => (
-              <li
-                key={g.toId}
-                className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 dark:border-red-900 dark:bg-red-950/40"
-              >
-                <p className="text-sm font-medium text-red-700 dark:text-red-300">
-                  ⚠ {formatDuration(g.gapSeconds)} boşluk
-                </p>
-                {/* Kopma = boşluktan önceki son okuma; düzelme = veri yeniden gelen ilk okuma. */}
-                <dl className="mt-1 grid grid-cols-[auto_1fr] gap-x-2 text-xs text-zinc-500">
-                  <dt className="font-medium text-red-600 dark:text-red-400">Kopma:</dt>
-                  <dd className="tabular-nums">{formatTimestamp(g.fromTs)}</dd>
-                  <dt className="font-medium text-emerald-600 dark:text-emerald-400">Düzelme:</dt>
-                  <dd className="tabular-nums">{formatTimestamp(g.toTs)}</dd>
-                </dl>
-              </li>
-            ))}
-          </ol>
+          <>
+            <div className="flex gap-2.5">
+              <div className={`flex-1 rounded-[10px] p-3 ${gaps.length ? "bg-orange-soft" : "bg-green-soft"}`}>
+                <div className={`text-2xl font-bold ${gaps.length ? "text-orange" : "text-green"}`}>
+                  {gaps.length}
+                </div>
+                <div className="text-[13px]">kopma</div>
+              </div>
+              <div className="flex-1 rounded-[10px] bg-sunken p-3">
+                <div className="text-xl font-bold">{total > 0 ? formatDuration(total) : "—"}</div>
+                <div className="text-[13px] text-muted">toplam veri yok</div>
+              </div>
+              <div className="flex-1 rounded-[10px] bg-sunken p-3">
+                <div className="text-2xl font-bold">{continuity == null ? "—" : `%${continuity}`}</div>
+                <div className="text-[13px] text-muted">veri sürekliliği</div>
+              </div>
+            </div>
+            {gaps.length > 0 ? (
+              <div className="rounded-[10px] border border-border">
+                <div className="grid grid-cols-3 gap-2 border-b border-border px-3 py-2 text-xs font-semibold uppercase tracking-[.04em] text-muted">
+                  <span>Veri kesildi</span>
+                  <span>Veri geldi</span>
+                  <span className="text-right">Süre</span>
+                </div>
+                <div className="max-h-72 overflow-y-auto">
+                  {gaps.map((g) => (
+                    <div
+                      key={g.toId}
+                      className="grid grid-cols-3 gap-2 border-b border-border px-3 py-2.5 text-sm tabular-nums last:border-b-0"
+                    >
+                      <span>
+                        {formatClock(g.fromTs)}
+                        <span className="block text-xs text-muted">{formatDate(g.fromTs)}</span>
+                      </span>
+                      <span>
+                        {formatClock(g.toTs)}
+                        <span className="block text-xs text-muted">{formatDate(g.toTs)}</span>
+                      </span>
+                      <span className="text-right font-semibold text-orange">{formatDuration(g.gapSeconds)}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              <p className="m-0 rounded-[10px] bg-green-soft p-3 text-sm">
+                Listelenen okumalarda kopma yok.
+              </p>
+            )}
+            <p className="m-0 text-[13px] text-muted">
+              Kopma süresini “Okumalar” penceresindeki filtreden değiştirebilirsiniz.
+            </p>
+          </>
         )}
       </div>
-    </div>
+    </Card>
   );
 }

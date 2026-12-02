@@ -1,145 +1,135 @@
 "use client";
 
-import type { TimeRange } from "@/types";
-import DateRangeInput from "./DateRangeInput";
-
-export type DeltaCol = "sayac" | "devir";
+import { useEffect, useState } from "react";
+import type { ReadingsFilter, DeltaCol } from "@/hooks/useReadings";
+import { DEFAULT_FILTER, isFilterActive } from "@/hooks/useReadings";
+import { inputToRange, rangeToInput } from "./DateRangeInput";
+import { Button, MiniField, Switch, inputOnSunkenClass } from "./ui";
 
 interface Props {
-  deltaCol: DeltaCol;
-  deltaThreshold: number;
-  timeoutSec: number;
-  onlyGaps: boolean;
-  shownCount: number;
-  totalCount: number;
-  filterActive: boolean;
-  // Okuma listesinin zaman aralığı (iki uç da null → aralık yok).
-  range: TimeRange;
-  onRangeChange: (r: TimeRange) => void;
-  // Sunucu sınırına takılıp aralığın tamamı gelmediyse true.
-  truncated?: boolean;
-  onDeltaColChange: (v: DeltaCol) => void;
-  onDeltaThresholdChange: (v: number) => void;
-  onTimeoutChange: (v: number) => void;
-  onOnlyGapsChange: (v: boolean) => void;
-  onClear: () => void;
-  onExport: () => void;
-  exporting?: boolean;
+  value: ReadingsFilter; // uygulanmış filtre
+  onApply: (f: ReadingsFilter) => void;
 }
 
-const inputCls =
-  "w-24 rounded-lg border border-zinc-300 bg-white px-2 py-1.5 text-sm text-zinc-900 outline-none focus:border-zinc-500 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100";
+// Okuma listesinin filtre çubuğu. Tüm alanlar taslakta düzenlenir, "Uygula" ile
+// tek seferde uygulanır (yarım girilmiş tarih ya da her tuşta sorgu olmasın).
+export default function ReadingsFilters({ value, onApply }: Props) {
+  const [fromDraft, setFromDraft] = useState(rangeToInput(value.range.from, false));
+  const [toDraft, setToDraft] = useState(rangeToInput(value.range.to, true));
+  const [timeout, setTimeoutDraft] = useState(String(value.timeoutSec || ""));
+  const [onlyGaps, setOnlyGaps] = useState(value.onlyGaps);
+  const [deltaCol, setDeltaCol] = useState<DeltaCol>(value.deltaCol);
+  const [threshold, setThreshold] = useState(value.deltaThreshold ? String(value.deltaThreshold) : "");
 
-export default function ReadingsFilters({
-  deltaCol,
-  deltaThreshold,
-  timeoutSec,
-  onlyGaps,
-  shownCount,
-  totalCount,
-  filterActive,
-  range,
-  onRangeChange,
-  truncated = false,
-  onDeltaColChange,
-  onDeltaThresholdChange,
-  onTimeoutChange,
-  onOnlyGapsChange,
-  onClear,
-  onExport,
-  exporting = false,
-}: Props) {
+  // Dışarıdan değişince (Filtreleri temizle) taslağı eşitle.
+  useEffect(() => {
+    /* eslint-disable react-hooks/set-state-in-effect */
+    setFromDraft(rangeToInput(value.range.from, false));
+    setToDraft(rangeToInput(value.range.to, true));
+    setTimeoutDraft(String(value.timeoutSec || ""));
+    setOnlyGaps(value.onlyGaps);
+    setDeltaCol(value.deltaCol);
+    setThreshold(value.deltaThreshold ? String(value.deltaThreshold) : "");
+    /* eslint-enable react-hooks/set-state-in-effect */
+  }, [value]);
+
+  const range = inputToRange(fromDraft, toDraft);
+  const invalidRange = range.from !== null && range.to !== null && range.from > range.to;
+  const timeoutSec = Math.max(0, Number(timeout) || 0);
+  const deltaThreshold = Math.max(0, Number(threshold) || 0);
+
+  const draft: ReadingsFilter = {
+    range,
+    timeoutSec,
+    onlyGaps: onlyGaps && timeoutSec > 0,
+    deltaCol,
+    deltaThreshold,
+  };
+  const dirty =
+    draft.range.from !== value.range.from ||
+    draft.range.to !== value.range.to ||
+    draft.timeoutSec !== value.timeoutSec ||
+    draft.onlyGaps !== value.onlyGaps ||
+    draft.deltaThreshold !== value.deltaThreshold ||
+    (draft.deltaThreshold > 0 && draft.deltaCol !== value.deltaCol);
+
   return (
-    <div className="flex flex-wrap items-end gap-4 rounded-xl border border-zinc-200 bg-white p-4 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
-      {/* Zaman aralığı (kendi satırında) */}
-      <div className="flex basis-full flex-wrap items-end gap-3 border-b border-zinc-100 pb-4 dark:border-zinc-800">
-        <span className="pb-2 text-xs font-semibold text-zinc-600 dark:text-zinc-400">
-          Zaman aralığı
-        </span>
-        <DateRangeInput value={range} onChange={onRangeChange} />
-        {truncated && (
-          // Liste en yeniden eskiye sıralı geldiği için kesilen kısım aralığın ESKİ ucudur.
-          <span className="pb-2 text-xs text-amber-600 dark:text-amber-400">
-            Aralıkta {shownCount.toLocaleString("tr-TR")}&apos;den fazla okuma var; en
-            yeni {shownCount.toLocaleString("tr-TR")} gösteriliyor. Aralığı daraltın.
-          </span>
-        )}
-      </div>
-
-      {/* Delta filtresi */}
-      <label className="flex flex-col gap-1 text-xs">
-        <span className="font-medium text-zinc-500">Delta sütunu</span>
-        <select
-          value={deltaCol}
-          onChange={(e) => onDeltaColChange(e.target.value as DeltaCol)}
-          className="rounded-lg border border-zinc-300 bg-white px-2 py-1.5 text-sm text-zinc-900 outline-none focus:border-zinc-500 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
-        >
-          <option value="sayac">Δ Sayaç</option>
-          <option value="devir">Δ Devir</option>
-        </select>
-      </label>
-
-      <label className="flex flex-col gap-1 text-xs">
-        <span className="font-medium text-zinc-500">Eşik (|Δ| &gt;)</span>
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (dirty && !invalidRange) onApply(draft);
+      }}
+      className="mx-4 mt-4 flex flex-wrap items-end gap-3 rounded-xl bg-sunken p-3.5 sm:mx-5"
+    >
+      <MiniField label="Başlangıç">
+        <input
+          type="datetime-local"
+          value={fromDraft}
+          max={toDraft || undefined}
+          onChange={(e) => setFromDraft(e.target.value)}
+          className={inputOnSunkenClass}
+        />
+      </MiniField>
+      <MiniField label="Bitiş">
+        <input
+          type="datetime-local"
+          value={toDraft}
+          min={fromDraft || undefined}
+          onChange={(e) => setToDraft(e.target.value)}
+          className={inputOnSunkenClass}
+        />
+      </MiniField>
+      <MiniField label="Kopma sayılacak süre (sn)">
         <input
           type="number"
           min={0}
-          value={deltaThreshold || ""}
+          value={timeout}
           placeholder="0 = kapalı"
-          onChange={(e) => onDeltaThresholdChange(Number(e.target.value) || 0)}
-          className={inputCls}
+          onChange={(e) => setTimeoutDraft(e.target.value)}
+          className={`${inputOnSunkenClass} w-[150px]`}
         />
-      </label>
-
-      {/* Kopma filtresi */}
-      <label className="flex flex-col gap-1 text-xs">
-        <span className="font-medium text-zinc-500">Timeout (sn)</span>
-        <input
-          type="number"
-          min={0}
-          value={timeoutSec || ""}
-          placeholder="0 = kapalı"
-          onChange={(e) => onTimeoutChange(Number(e.target.value) || 0)}
-          className={inputCls}
-        />
-      </label>
-
-      <label className="flex items-center gap-2 pb-1.5 text-sm text-zinc-700 dark:text-zinc-300">
-        <input
-          type="checkbox"
-          checked={onlyGaps}
-          disabled={timeoutSec <= 0}
-          onChange={(e) => onOnlyGapsChange(e.target.checked)}
-          className="h-4 w-4 rounded border-zinc-300 disabled:opacity-40"
-        />
-        Sadece kopmalar
-      </label>
-
-      <div className="ml-auto flex items-center gap-3">
-        {filterActive && (
-          <span className="rounded bg-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-700 dark:bg-amber-950 dark:text-amber-300">
-            Filtre aktif · yenileme duraklatıldı
-          </span>
-        )}
-        <span className="text-xs text-zinc-400">
-          {shownCount} / {totalCount} kayıt
-        </span>
-        {filterActive && (
-          <button
-            onClick={onClear}
-            className="rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 shadow-sm transition hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800"
+      </MiniField>
+      <MiniField label="Δ eşiği (|Δ| büyük olanlar)">
+        <span className="flex gap-2">
+          <select
+            value={deltaCol}
+            onChange={(e) => setDeltaCol(e.target.value as DeltaCol)}
+            aria-label="Δ sütunu"
+            className={inputOnSunkenClass}
           >
-            Filtreleri temizle
-          </button>
-        )}
-        <button
-          onClick={onExport}
-          disabled={shownCount === 0 || exporting}
-          className="rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 shadow-sm transition hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-40 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800"
-        >
-          {exporting ? "İndiriliyor…" : "CSV indir"}
-        </button>
-      </div>
-    </div>
+            <option value="sayac">Δ Sayaç</option>
+            <option value="devir">Δ Devir</option>
+          </select>
+          <input
+            type="number"
+            min={0}
+            value={threshold}
+            placeholder="0 = kapalı"
+            aria-label="Δ eşik değeri"
+            onChange={(e) => setThreshold(e.target.value)}
+            className={`${inputOnSunkenClass} w-[110px]`}
+          />
+        </span>
+      </MiniField>
+      <Switch
+        checked={onlyGaps && timeoutSec > 0}
+        disabled={timeoutSec <= 0}
+        onChange={setOnlyGaps}
+        label="Sadece kopmalar"
+      />
+      <Button type="submit" variant="primary" className="min-h-[42px] px-[18px]" disabled={!dirty || invalidRange}>
+        Uygula
+      </Button>
+      {isFilterActive(value) && (
+        <Button className="min-h-[42px]" onClick={() => onApply({ ...DEFAULT_FILTER, timeoutSec: value.timeoutSec })}>
+          Filtreleri temizle
+        </Button>
+      )}
+      <p className="m-0 basis-full text-[13px] text-muted">
+        {invalidRange
+          ? <span className="font-medium text-red">Başlangıç bitişten sonra olamaz.</span>
+          : "Kopma süresinden uzun veri gelmezse listede turuncu bir “kopma” satırı görünür. Δ eşiği, beklenmedik sıçramaları bulmak içindir."}
+      </p>
+    </form>
   );
 }

@@ -1,3 +1,5 @@
+import { Button } from "./ui";
+
 interface Props {
   page: number;
   totalPages: number;
@@ -7,27 +9,18 @@ interface Props {
 
 export default function Pagination({ page, totalPages, onPrev, onNext }: Props) {
   if (totalPages <= 1) return null;
-
   return (
-    <div className="flex items-center justify-between border-t border-zinc-100 px-4 py-3 dark:border-zinc-800">
-      <span className="text-xs text-zinc-500">
-        {page} / {totalPages}
+    <div className="flex items-center justify-between gap-3 px-5 py-3.5 text-sm text-muted">
+      <span className="tabular-nums">
+        Sayfa {page} / {totalPages}
       </span>
       <div className="flex gap-2">
-        <button
-          onClick={onPrev}
-          disabled={page === 1}
-          className="rounded-md border border-zinc-300 bg-white px-3 py-1 text-xs font-medium text-zinc-700 shadow-sm transition hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-40 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800"
-        >
+        <Button onClick={onPrev} disabled={page <= 1}>
           ← Önceki
-        </button>
-        <button
-          onClick={onNext}
-          disabled={page === totalPages}
-          className="rounded-md border border-zinc-300 bg-white px-3 py-1 text-xs font-medium text-zinc-700 shadow-sm transition hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-40 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800"
-        >
+        </Button>
+        <Button onClick={onNext} disabled={page >= totalPages}>
           Sonraki →
-        </button>
+        </Button>
       </div>
     </div>
   );

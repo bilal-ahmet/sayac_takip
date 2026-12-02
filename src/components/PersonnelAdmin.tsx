@@ -2,13 +2,15 @@
 
 import { useState } from "react";
 import type { Person } from "@/types";
+import { Button, Dialog, Field, InlineError, Pill, cx, inputClass } from "./ui";
+import { IconUsers } from "./ui/icons";
 
 interface Props {
   personnel: Person[]; // aktif + pasif (yönetim listesi)
   onChanged: () => void;
 }
 
-// Personel ekleme / pasife alma. DeviceAdmin'deki popover deseni.
+// Personel ekleme / pasife alma penceresi.
 // SİLME YOK: personel pasife alınır, böylece iş emirlerindeki FK kırılmaz ve
 // geçmişte kimin ne yaptığı kaybolmaz.
 export default function PersonnelAdmin({ personnel, onChanged }: Props) {
@@ -28,10 +30,7 @@ export default function PersonnelAdmin({ personnel, onChanged }: Props) {
       const res = await fetch("/api/registry/personnel", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          full_name: fullName.trim(),
-          role: role.trim() || null,
-        }),
+        body: JSON.stringify({ full_name: fullName.trim(), role: role.trim() || null }),
       });
       const json = await res.json();
       if (!json.success) throw new Error(json.error ?? "Kişi eklenemedi");
@@ -65,83 +64,62 @@ export default function PersonnelAdmin({ personnel, onChanged }: Props) {
   }
 
   return (
-    <div className="relative">
-      <button
-        type="button"
-        onClick={() => {
-          setOpen(!open);
+    <>
+      <Button size="lg" onClick={() => setOpen(true)}>
+        <IconUsers />
+        Personeli yönet
+      </Button>
+      <Dialog
+        open={open}
+        onClose={() => {
+          setOpen(false);
           setError(null);
         }}
-        className="rounded-lg border border-zinc-300 bg-white px-3 py-2 text-xs font-medium text-zinc-700 shadow-sm transition hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300"
+        title="Personel"
+        description="Kurulum ve iş kayıtlarında “işi yapan” olarak seçilecek kişiler. Ayrılan personeli silmek yerine pasifleştirin; geçmiş kayıtlar korunur."
+        width="max-w-lg"
       >
-        {open ? "Kapat" : "Personel"}
-      </button>
+        <form onSubmit={handleAdd} className="flex flex-wrap items-end gap-3">
+          <Field label="Ad soyad" required className="flex-[1_1_180px]">
+            <input value={fullName} onChange={(e) => setFullName(e.target.value)} className={inputClass} />
+          </Field>
+          <Field label="Görev" hint="İsteğe bağlı" className="flex-[1_1_140px]">
+            <input value={role} onChange={(e) => setRole(e.target.value)} placeholder="Örn. tekniker" className={inputClass} />
+          </Field>
+          <Button type="submit" variant="primary" size="lg" disabled={busy}>
+            {busy ? "Ekleniyor…" : "Ekle"}
+          </Button>
+        </form>
+        {error && (
+          <div className="mt-3">
+            <InlineError>{error}</InlineError>
+          </div>
+        )}
 
-      {open && (
-        <div className="absolute right-0 top-full z-20 mt-2 w-80 rounded-xl border border-zinc-200 bg-white p-4 shadow-lg dark:border-zinc-800 dark:bg-zinc-900">
-          <form onSubmit={handleAdd} className="flex flex-col gap-2">
-            <span className="text-xs font-semibold text-zinc-700 dark:text-zinc-300">
-              Yeni personel
-            </span>
-            <input
-              value={fullName}
-              onChange={(e) => setFullName(e.target.value)}
-              placeholder="Ad soyad"
-              className="rounded-lg border border-zinc-300 px-2 py-1.5 text-xs dark:border-zinc-700 dark:bg-zinc-950"
-            />
-            <input
-              value={role}
-              onChange={(e) => setRole(e.target.value)}
-              placeholder="Görev (opsiyonel, ör. tekniker)"
-              className="rounded-lg border border-zinc-300 px-2 py-1.5 text-xs dark:border-zinc-700 dark:bg-zinc-950"
-            />
-            <button
-              type="submit"
-              disabled={busy}
-              className="rounded-lg bg-zinc-900 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-zinc-700 disabled:opacity-50 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-300"
-            >
-              {busy ? "Ekleniyor…" : "Ekle"}
-            </button>
-          </form>
-
-          {personnel.length > 0 && (
-            <div className="mt-4 border-t border-zinc-200 pt-4 dark:border-zinc-800">
-              <span className="text-xs font-semibold text-zinc-700 dark:text-zinc-300">
-                Kayıtlı personel
-              </span>
-              <ul className="mt-2 flex max-h-48 flex-col gap-1 overflow-y-auto">
-                {personnel.map((p) => (
-                  <li
-                    key={p.id}
-                    className="flex items-center justify-between gap-2 text-xs"
-                  >
-                    <span
-                      className={
-                        p.active
-                          ? "text-zinc-700 dark:text-zinc-300"
-                          : "text-zinc-400 line-through"
-                      }
-                    >
-                      {p.full_name}
-                      {p.role ? ` · ${p.role}` : ""}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => toggleActive(p)}
-                      disabled={busy}
-                      className="shrink-0 text-xs text-zinc-500 underline transition hover:text-zinc-800 disabled:opacity-50 dark:hover:text-zinc-200"
-                    >
-                      {p.active ? "pasifleştir" : "aktifleştir"}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-
-          {error && <p className="mt-3 text-xs text-red-500">{error}</p>}
-        </div>
-      )}
-    </div>
+        <h3 className="mb-1 mt-5 text-sm font-semibold text-muted">Kayıtlı personel</h3>
+        {personnel.length === 0 ? (
+          <p className="m-0 rounded-[10px] border border-dashed border-border p-4 text-center text-sm text-muted">
+            Henüz personel yok.
+          </p>
+        ) : (
+          <ul className="m-0 max-h-72 list-none overflow-y-auto p-0">
+            {personnel.map((p) => (
+              <li key={p.id} className="flex items-center justify-between gap-3 border-b border-border py-2.5 last:border-b-0">
+                <span className={cx("min-w-0", !p.active && "text-muted line-through")}>
+                  <span className="font-medium">{p.full_name}</span>
+                  {p.role && <span className="text-sm text-muted"> · {p.role}</span>}
+                </span>
+                <span className="flex shrink-0 items-center gap-2">
+                  {!p.active && <Pill>Pasif</Pill>}
+                  <Button size="sm" onClick={() => toggleActive(p)} disabled={busy}>
+                    {p.active ? "Pasifleştir" : "Aktifleştir"}
+                  </Button>
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Dialog>
+    </>
   );
 }

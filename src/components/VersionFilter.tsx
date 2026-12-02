@@ -1,30 +1,29 @@
 "use client";
 
+import { MiniField } from "./ui";
+
 interface Props {
-  versions: string[]; // seçili cihazın okumalarında geçen fw_version listesi
+  versions: string[]; // cihazın okumalarında geçen firmware sürümleri
   selected: string | null; // null = tümü
-  onSelect: (version: string | null) => void;
+  onSelect: (v: string | null) => void;
 }
 
-// Firmware versiyonuna göre süzen dropdown.
-// Seçili cihazın okumalarını versiyona göre süzer (cihazı değiştirmez);
-// grafik/tablo/kartlar yalnızca o versiyonda alınmış okumaları gösterir.
+// Firmware sürümü filtresi: seçili cihazın okumalarını sürüme göre süzer.
 export default function VersionFilter({ versions, selected, onSelect }: Props) {
   return (
-    <label className="flex flex-col gap-1 text-sm">
-      <span className="font-medium text-zinc-500">Firmware</span>
+    <MiniField label="Firmware sürümüne göre filtrele">
       <select
         value={selected ?? ""}
-        onChange={(e) => onSelect(e.target.value === "" ? null : e.target.value)}
-        className="min-w-32 rounded-lg border border-zinc-300 bg-white px-3 py-2 text-base text-zinc-900 shadow-sm outline-none focus:border-zinc-500 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
+        onChange={(e) => onSelect(e.target.value || null)}
+        className="min-h-11 min-w-[200px] rounded-[10px] border border-border bg-surface px-3 text-[15px] text-text focus:border-accent focus:outline-none"
       >
-        <option value="">Tüm veriler</option>
+        <option value="">Tüm sürümler</option>
         {versions.map((v) => (
           <option key={v} value={v}>
             {v}
           </option>
         ))}
       </select>
-    </label>
+    </MiniField>
   );
 }
