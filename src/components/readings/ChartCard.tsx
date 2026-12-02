@@ -288,15 +288,19 @@ export default function ChartCard({ deviceId, versionFilter, live, lastRefresh, 
                     value={stats.avg == null ? "—" : `${stats.avg.toLocaleString("tr-TR", { maximumFractionDigits: 1 })} sn`}
                   />
                   <StatBox label="En uzun aralık" value={stats.max == null ? "—" : `${fmtNum(stats.max)} sn`} />
-                  <StatBox
-                    label={`Kopma (${timeoutSec} sn+)`}
-                    value={stats.cuts === 0 ? "Yok" : `${stats.cuts} kez`}
-                    tone={stats.cuts === 0 ? "green" : "orange"}
-                  />
+                  {timeoutSec > 0 ? (
+                    <StatBox
+                      label={`Kopma (${timeoutSec} sn+)`}
+                      value={stats.cuts === 0 ? "Yok" : `${stats.cuts} kez`}
+                      tone={stats.cuts === 0 ? "green" : "orange"}
+                    />
+                  ) : (
+                    <StatBox label="Kopma tespiti" value="Kapalı" />
+                  )}
                 </div>
                 <p className="mt-3.5 text-[13px] text-muted">
                   Normalde her okumada Sayaç +1, Devir +2 artar. Farklı bir değer görürseniz noktanın üzerine
-                  gelerek ayrıntısına bakın. Veri gelmezse çizgi o aralıkta kesilir.
+                  gelerek ayrıntısına bakın. Okumalar filtresinde kopma süresi girerseniz, o süreden uzun veri gelmeyen aralıklarda çizgi kesilir.
                 </p>
               </>
             )}

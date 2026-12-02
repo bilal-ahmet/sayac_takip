@@ -138,8 +138,8 @@ export default function DeltaLineChart({ rows, domain, periods = [], bucketSec =
             fillOpacity={0.1}
             connectNulls={false}
             isAnimationActive={false}
-            dot={showDots ? { r: 3.5, fill: c.devir, stroke: c.surface, strokeWidth: 2 } : false}
-            activeDot={{ r: 6, fill: c.devir, stroke: c.surface, strokeWidth: 2 }}
+            dot={showDots ? { r: 3.5, fill: c.devir, fillOpacity: 1, stroke: c.surface, strokeWidth: 2 } : false}
+            activeDot={{ r: 6, fill: c.devir, fillOpacity: 1, stroke: c.surface, strokeWidth: 2 }}
           />
           <Area
             type="stepAfter"
@@ -150,8 +150,8 @@ export default function DeltaLineChart({ rows, domain, periods = [], bucketSec =
             fillOpacity={0.08}
             connectNulls={false}
             isAnimationActive={false}
-            dot={showDots ? { r: 3.5, fill: c.bar, stroke: c.surface, strokeWidth: 2 } : false}
-            activeDot={{ r: 6, fill: c.bar, stroke: c.surface, strokeWidth: 2 }}
+            dot={showDots ? { r: 3.5, fill: c.bar, fillOpacity: 1, stroke: c.surface, strokeWidth: 2 } : false}
+            activeDot={{ r: 6, fill: c.bar, fillOpacity: 1, stroke: c.surface, strokeWidth: 2 }}
           />
           {last && last.d != null && (
             <ReferenceDot

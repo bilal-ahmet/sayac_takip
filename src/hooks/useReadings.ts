@@ -28,7 +28,9 @@ export interface ReadingsFilter {
   deltaThreshold: number; // 0 = kapalı
 }
 
-export const DEFAULT_TIMEOUT_SEC = 60;
+// 0 = kopma tespiti kapalı. Cihaz darbe başına okuma gönderdiği için okuma aralığı
+// tüketime göre değişir; sabit bir varsayılan (ör. 60 sn) her okumayı kopma sayar.
+export const DEFAULT_TIMEOUT_SEC = 0;
 export const DEFAULT_FILTER: ReadingsFilter = {
   range: { from: null, to: null },
   timeoutSec: DEFAULT_TIMEOUT_SEC,
