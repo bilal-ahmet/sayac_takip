@@ -84,6 +84,8 @@ export interface ChartPoint {
   recorded_at: string;
   sayac_delta: number | null;
   devir_delta: number | null;
+  // Yalnızca sabit dilimli (?bucket_sec=&gap_sec=) yanıtta: dilimdeki kopma süresi (sn).
+  gap_total_sec?: number;
 }
 
 // Ardışık iki okuma arasındaki, timeout'u aşan zaman boşluğu (kopma).
