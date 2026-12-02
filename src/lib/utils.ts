@@ -12,6 +12,54 @@ export function formatTimestamp(unix: number): string {
   });
 }
 
+// Yalnızca saat: "22:13:27" (Türkiye saati).
+export function formatClock(unix: number): string {
+  return new Date(unix * 1000).toLocaleTimeString("tr-TR", {
+    timeZone: "Europe/Istanbul",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+  });
+}
+
+// Saat:dakika: "22:13" (Türkiye saati) — eksen etiketleri için.
+export function formatHourMinute(unix: number): string {
+  return new Date(unix * 1000).toLocaleTimeString("tr-TR", {
+    timeZone: "Europe/Istanbul",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+// Yalnızca tarih: "01.12.2026" (Türkiye saati).
+export function formatDate(unix: number): string {
+  return new Date(unix * 1000).toLocaleDateString("tr-TR", {
+    timeZone: "Europe/Istanbul",
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+  });
+}
+
+// ISO zaman damgası → unix saniye.
+export function isoToUnix(iso: string): number {
+  return Math.floor(new Date(iso).getTime() / 1000);
+}
+
+// Sayı → tr-TR binlik ayraçlı metin ("894.473"). null/undefined → "—".
+export function fmtNum(n: number | null | undefined): string {
+  return n == null ? "—" : n.toLocaleString("tr-TR");
+}
+
+// Geçen süre → "6 sn önce", "3 dk önce", "2 sa önce", "4 gün önce".
+export function formatAgo(seconds: number): string {
+  const s = Math.max(0, Math.round(seconds));
+  if (s < 60) return `${s} sn önce`;
+  if (s < 3600) return `${Math.floor(s / 60)} dk önce`;
+  if (s < 86400) return `${Math.floor(s / 3600)} sa önce`;
+  return `${Math.floor(s / 86400)} gün önce`;
+}
+
 // <input type="datetime-local"> değeri ("2026-11-26T14:30") → unix saniye.
 // Değer TÜRKİYE SAATİ olarak yorumlanır, tarayıcının saat dilimi olarak değil:
 // ekrandaki tüm saatler Europe/Istanbul'da gösteriliyor, giriş de aynı dilimde
@@ -28,10 +76,10 @@ export function unixToIstanbulInput(unix: number): string {
   return new Date((unix + 3 * 3600) * 1000).toISOString().slice(0, 16);
 }
 
-// Delta değerine göre Tailwind renk sınıfı: pozitif yeşil, negatif kırmızı, 0/null nötr.
+// Delta değerine göre renk sınıfı (tema token'ları): pozitif yeşil, negatif kırmızı, 0/null nötr.
 export function deltaColorClass(delta: number | null | undefined): string {
-  if (delta == null || delta === 0) return "text-zinc-400";
-  return delta > 0 ? "text-emerald-500" : "text-red-500";
+  if (delta == null || delta === 0) return "text-muted";
+  return delta > 0 ? "text-green" : "text-red";
 }
 
 // Okunabilir delta gösterimi (+5 / -3 / —).
@@ -82,12 +130,12 @@ export function rssiQuality(rssi: number | null | undefined): {
   label: string;
   colorClass: string;
 } {
-  if (rssi == null) return { label: "—", colorClass: "text-zinc-400" };
-  if (rssi >= -60) return { label: "Mükemmel", colorClass: "text-emerald-500" };
-  if (rssi >= -70) return { label: "İyi", colorClass: "text-emerald-500" };
-  if (rssi >= -80) return { label: "Orta", colorClass: "text-amber-500" };
-  if (rssi >= -90) return { label: "Zayıf", colorClass: "text-orange-500" };
-  return { label: "Çok zayıf", colorClass: "text-red-500" };
+  if (rssi == null) return { label: "—", colorClass: "text-muted" };
+  if (rssi >= -60) return { label: "Mükemmel", colorClass: "text-green" };
+  if (rssi >= -70) return { label: "İyi", colorClass: "text-green" };
+  if (rssi >= -80) return { label: "Orta", colorClass: "text-text" };
+  if (rssi >= -90) return { label: "Zayıf", colorClass: "text-orange" };
+  return { label: "Çok zayıf", colorClass: "text-red" };
 }
 
 // Saniyeyi okunabilir süreye çevir: "2 sa 5 dk", "3 dk 20 sn", "45 sn".

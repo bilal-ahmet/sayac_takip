@@ -1,26 +1,133 @@
 @import "tailwindcss";
 
+/* Tema: <html data-theme="light|dark">. Varsayılan aydınlık; tercih localStorage'da
+   ("theme") saklanır ve layout.tsx'teki inline script boyamadan önce uygular.
+   Değerler design/Sayaç Takip — Yeni Tasarım.html içindeki T.light / T.dark setleri. */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  color-scheme: light;
+  --bg: #f4f6f8;
+  --surface: #ffffff;
+  --sunken: #f7f9fa;
+  --chip: #ebeef2;
+  --text: #101828;
+  --muted: #556070;
+  --border: #e3e7ec;
+  --border-strong: #dce1e7;
+  --accent: #1d5fd1;
+  --accent-text: #1a4fb0;
+  --accent-soft: #eaf1fd;
+  --accent-line: #c9daf8;
+  --on-accent: #ffffff;
+  --bar: #2f6bdb;
+  --bar-active: #163f8c;
+  --devir: #14a08c;
+  --devir-text: #0b6e60;
+  --devir-soft: #e2f5f1;
+  --orange: #b4500a;
+  --orange-soft: #fdf0e6;
+  --green: #157f3c;
+  --green-soft: #e6f5ec;
+  --red: #b42318;
+  --red-soft: #fdecea;
+  --red-line: #f3c7c2;
+  --shadow-pop: 0 8px 24px rgba(0, 0, 0, 0.14);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0c0e12;
+  --surface: #151920;
+  --sunken: #10141a;
+  --chip: #1d222b;
+  --text: #e7eaee;
+  --muted: #a3acb8;
+  --border: #272d36;
+  --border-strong: #2b323c;
+  --accent: #6c9bf2;
+  --accent-text: #9dbdf7;
+  --accent-soft: #16223a;
+  --accent-line: #26395e;
+  --on-accent: #0c0e12;
+  --bar: #5b8fee;
+  --bar-active: #a9c5f8;
+  --devir: #3fd0b6;
+  --devir-text: #6fe0cb;
+  --devir-soft: #11302b;
+  --orange: #f29a5c;
+  --orange-soft: #33241a;
+  --green: #4cc27a;
+  --green-soft: #15301f;
+  --red: #f28b82;
+  --red-soft: #3a1d1b;
+  --red-line: #5a2a27;
+  --shadow-pop: 0 8px 24px rgba(0, 0, 0, 0.5);
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-sunken: var(--sunken);
+  --color-chip: var(--chip);
+  --color-text: var(--text);
+  --color-muted: var(--muted);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-accent: var(--accent);
+  --color-accent-text: var(--accent-text);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-line: var(--accent-line);
+  --color-on-accent: var(--on-accent);
+  --color-bar: var(--bar);
+  --color-bar-active: var(--bar-active);
+  --color-devir: var(--devir);
+  --color-devir-text: var(--devir-text);
+  --color-devir-soft: var(--devir-soft);
+  --color-orange: var(--orange);
+  --color-orange-soft: var(--orange-soft);
+  --color-green: var(--green);
+  --color-green-soft: var(--green-soft);
+  --color-red: var(--red);
+  --color-red-soft: var(--red-soft);
+  --color-red-line: var(--red-line);
+  --shadow-pop: var(--shadow-pop);
+  --font-sans: var(--font-inter), system-ui, sans-serif;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  background: var(--bg);
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-inter), system-ui, sans-serif;
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+/* Kopma içeren saatlik çubukların taralı zemini. */
+.hatch-gap {
+  background: repeating-linear-gradient(
+    135deg,
+    var(--orange-soft) 0 6px,
+    transparent 6px 11px
+  );
+}
+
+/* Tema düğmesi: ikon seçimi CSS ile — sunucu teması bilmediği için JS ile seçmek
+   hidrasyon uyuşmazlığı doğururdu. */
+:root:not([data-theme="dark"]) .theme-icon-sun,
+:root[data-theme="dark"] .theme-icon-moon {
+  display: none;
+}
+
+dialog::backdrop {
+  background: rgba(8, 10, 14, 0.5);
+}
+
+/* Recharts odak çerçevesi (tıklamada mavi kutu) */
+.recharts-wrapper *:focus {
+  outline: none;
 }
