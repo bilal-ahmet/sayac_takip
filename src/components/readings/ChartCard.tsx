@@ -300,7 +300,10 @@ export default function ChartCard({ deviceId, versionFilter, live, lastRefresh, 
                 </div>
                 <p className="mt-3.5 text-[13px] text-muted">
                   Normalde her okumada Sayaç +1, Devir +2 artar. Farklı bir değer görürseniz noktanın üzerine
-                  gelerek ayrıntısına bakın. Okumalar filtresinde kopma süresi girerseniz, o süreden uzun veri gelmeyen aralıklarda çizgi kesilir.
+                  gelerek ayrıntısına bakın.{" "}
+                  {timeoutSec > 0
+                    ? `${fmtNum(timeoutSec)} sn'den uzun veri gelmezse çizgi o aralıkta kesilir; bu süreyi Okumalar filtresinden değiştirebilirsiniz.`
+                    : "Okumalar filtresinde kopma süresi girerseniz, o süreden uzun veri gelmeyen aralıklarda çizgi kesilir."}
                 </p>
               </>
             )}

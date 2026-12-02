@@ -28,9 +28,10 @@ export interface ReadingsFilter {
   deltaThreshold: number; // 0 = kapalı
 }
 
-// 0 = kopma tespiti kapalı. Cihaz darbe başına okuma gönderdiği için okuma aralığı
-// tüketime göre değişir; sabit bir varsayılan (ör. 60 sn) her okumayı kopma sayar.
-export const DEFAULT_TIMEOUT_SEC = 0;
+// Kopma eşiği (0 = kapalı). Cihaz okumaları en fazla ~180 sn arayla gönderiyor;
+// 300 sn boyunca veri gelmezse kopma sayılır. 60 sn gibi düşük bir değer her okumayı
+// kopma sayar ve canlı grafikte çizgiyi her noktada keser.
+export const DEFAULT_TIMEOUT_SEC = 300;
 export const DEFAULT_FILTER: ReadingsFilter = {
   range: { from: null, to: null },
   timeoutSec: DEFAULT_TIMEOUT_SEC,
